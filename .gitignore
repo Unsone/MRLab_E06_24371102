@@ -66,3 +66,12 @@ __pycache__/
 # Offline render intermediates and packaged coursework
 /RenderStudies/*/evidence/*_cascade*.exr
 /第3次小作业提交/*.zip
+
+/Assets/Resources/DevAgentSettings.asset*
+/Submissions/
+/RenderStudies/PhysicsSimulation/*.zip*
+/RenderStudies/PhysicsSimulation/*.log
+/RenderStudies/PhysicsSimulation/pilot*/
+/RenderStudies/PhysicsSimulation/final/cache/
+
+/RenderStudies/PhysicsSimulation/final/frames*/

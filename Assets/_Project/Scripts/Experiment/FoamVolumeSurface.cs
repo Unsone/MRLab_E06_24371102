@@ -43,9 +43,17 @@ namespace MRLab
             mesh=new Mesh {name="ConservedFoamVolume_Runtime",indexFormat=IndexFormat.UInt32};
             mesh.MarkDynamic(); filter.sharedMesh=mesh;
         }
+        public BoxCollider SupportTable { get; set; }
         public float Ground(float x,float z)
         {
             Vector3 world=owner.TransformPoint(new Vector3(x,0,z));
+            if (SupportTable)
+            {
+                var bounds = SupportTable.bounds;
+                float height = world.x >= bounds.min.x && world.x <= bounds.max.x &&
+                    world.z >= bounds.min.z && world.z <= bounds.max.z ? bounds.max.y : -.01f;
+                return owner.InverseTransformPoint(new Vector3(world.x, height, world.z)).y;
+            }
             float y=-.01f;
             if(Mathf.Abs(world.x)<=1.15f && Mathf.Abs(world.z)<=.525f) y=.89f;
             return owner.InverseTransformPoint(new Vector3(world.x,y,world.z)).y;

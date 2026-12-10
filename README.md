@@ -2,11 +2,11 @@
 
 虚拟现实基础应用技术课程项目 · 赵开明 · 24371102
 
-当前交付为 **Windows PC 版**：混元生成的烧杯与锥形瓶经 Blender 修复后用于实验，支持自由视角和拿取、倾倒、放下烧杯。实验桌保留为场景设施，托盘已移除；VR 和 CAVE 仍是后续开发目标。
+**Windows PC 版**使用混元生成并经 Blender 修复的烧杯与锥形瓶，支持自由视角和拿取、倾倒、放下烧杯。实验桌保留为场景设施，托盘已移除。Quest 3S **VR 版**正在接入同一实验的近距离裸手抓取、倾倒与触按面板，构建目录统一为 `Builds/VR`；CAVE 保留独立目录，尚未完成硬件适配。
 
 ## 运行项目
 
-**取得完整作业包时**：双击根目录的 `启动PC实验.cmd`。正式程序为 `Builds/PC/MRLab_E06_24371102.exe`，请保留整个 `Builds/PC` 文件夹。
+**取得完整作业包时**：双击根目录的 `启动PC实验.cmd`。正式程序为 `Builds/PC/ElephantToothpaste.exe`，请保留整个 `Builds/PC` 文件夹。当前采用空间引导面板、轻量重力粒子液流和清理旧实验台摆件后的版本；旧构建保留在 `Builds/Archive`。
 
 **从 GitHub 克隆时**：使用 Unity Hub 和 **Unity 2022.3.62f3c1** 打开仓库，等待包与资源导入，打开 `Assets/_Project/Scenes/PC/01_PC_Main.unity`，点击 Play。需要 Windows 程序时，安装 Windows Build Support，并使用 **MRLab → Build Current PC Scene** 构建到 `Builds/PC`。不要使用会重建旧场景的 **Build PC Demo Scene**。
 
@@ -28,6 +28,7 @@ GitHub 保存源码、模型和作业文档，不包含 PC 构建、Unity 缓存
 ## 文档与模型
 
 - [项目说明与操作方法](Docs/README.md)
+- [VR 交互、构建入口与真机验收边界](Docs/VR_交互与测试.md)
 - Unity 主场景：`Assets/_Project/Scenes/PC/01_PC_Main.unity`
 - Unity 版本：`2022.3.62f3c1`
 

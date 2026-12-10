@@ -12,6 +12,8 @@ namespace MRLab
         public Transform foam;
         public ParticleSystem bubbles;
         public LineRenderer stream;
+        public FlipPourRuntime flipPour;
+        public LightweightPour lightweightPour;
         public ExperimentSession Session { get; private set; }
         public LabItem Selected { get; private set; }
         public string HoverName { get; set; }
@@ -21,6 +23,7 @@ namespace MRLab
         private MaterialPropertyBlock liquidProperties;
         private Vector3 pickupPosition;
         private Quaternion pickupRotation;
+        private Vector3[] liquidScales, liquidPositions;
 
         private void Awake()
         {
@@ -29,10 +32,14 @@ namespace MRLab
             FoamEffect = foam.GetComponent<ViscousFoam>();
             initialPositions = new Vector3[reagents.Length];
             initialRotations = new Quaternion[reagents.Length];
+            liquidScales = new Vector3[reagents.Length];
+            liquidPositions = new Vector3[reagents.Length];
             for (int i = 0; i < reagents.Length; i++)
             {
-                initialPositions[i] = reagents[i].transform.position;
-                initialRotations[i] = reagents[i].transform.rotation;
+                initialPositions[i] = reagents[i].transform.localPosition;
+                initialRotations[i] = reagents[i].transform.localRotation;
+                var contents = reagents[i].transform.Find("ReagentLiquid");
+                if (contents) { liquidScales[i] = contents.localScale; liquidPositions[i] = contents.localPosition; }
             }
             liquidProperties = new MaterialPropertyBlock();
             ResetExperiment();
@@ -90,6 +97,26 @@ namespace MRLab
             if (Session.TryAdd(Selected.reagent)) StartCoroutine(Pour(Selected));
         }
 
+        // Direct manipulation uses the same chemistry without the PC pickup/pour animation.
+        public bool AddByDirectPour(LabItem item)
+        {
+            if (!item || item.isVessel || !Session.TryAdd(item.reagent)) return false;
+            Session.CommitAddition();
+            var contents = item.transform.Find("ReagentLiquid");
+            if (contents) contents.gameObject.SetActive(false);
+            Session.FinishAddition();
+            UpdateLiquid();
+            return true;
+        }
+
+        public void PreviewDirectPour(float fraction)
+        {
+            liquid.gameObject.SetActive(true);
+            float height = .022f + (Session.Step + Mathf.Clamp(fraction, 0, reagents.Length)) * .008f;
+            liquid.localPosition = new Vector3(0, height, 0);
+            liquid.localScale = new Vector3(.14f, height, .14f);
+        }
+
         private IEnumerator Pour(LabItem item)
         {
             var sourcePosition = item.transform.position;
@@ -99,19 +126,66 @@ namespace MRLab
             var spoutOffset = Quaternion.Inverse(sourceRotation) * (item.pourSpout.position - sourcePosition);
             var destination = pourTarget.position + Vector3.up * .15f - rotation * spoutOffset;
             yield return MoveItem(item.transform, sourcePosition, destination, sourceRotation, rotation, .55f);
-            stream.enabled = true;
-            stream.SetPosition(0, item.pourSpout.position);
-            stream.SetPosition(1, pourTarget.position - Vector3.up * .12f);
-            Session.CommitAddition();
+            if (flipPour)
+            {
+                var sourceLiquid = item.transform.Find("ReagentLiquid");
+                if (sourceLiquid) sourceLiquid.gameObject.SetActive(false);
+                liquid.gameObject.SetActive(false);
+                flipPour.Begin(item, pourTarget.parent);
+                Session.CommitAddition();
+                yield return new WaitForSeconds(3f);
+                yield return MoveItem(item.transform, destination, sourcePosition, rotation, sourceRotation, .45f);
+                Session.FinishAddition();
+                yield break;
+            }
+            stream.enabled = !lightweightPour;
+            if (lightweightPour) lightweightPour.Begin(item.pourSpout, pourTarget);
             var contents = item.transform.Find("ReagentLiquid");
+            Vector3 fullScale = contents ? contents.localScale : Vector3.one;
+            Vector3 fullPosition = contents ? contents.localPosition : Vector3.zero;
+            float previousHeight = liquid.localScale.y;
+            Session.CommitAddition();
+            UpdateLiquid();
+            float targetHeight = liquid.localScale.y;
+            const float duration = 1.4f;
+            for (float elapsed = 0; elapsed < duration; elapsed += Time.deltaTime)
+            {
+                float fraction = Mathf.Clamp01(elapsed / duration);
+                if (contents)
+                {
+                    contents.localScale = new Vector3(fullScale.x, fullScale.y * (1 - fraction), fullScale.z);
+                    contents.localPosition = fullPosition - Vector3.up * fullScale.y * fraction;
+                }
+                float height = Mathf.Lerp(previousHeight, targetHeight, fraction);
+                liquid.localScale = new Vector3(.14f, height, .14f);
+                liquid.localPosition = new Vector3(0, height, 0);
+                if (!lightweightPour) DrawGravityStream(item.pourSpout.position, pourTarget.position - Vector3.up * .06f, fraction);
+                yield return null;
+            }
             if (contents) contents.gameObject.SetActive(false);
             UpdateLiquid();
-            yield return new WaitForSeconds(.7f);
             stream.enabled = false;
+            stream.positionCount = 2;
             yield return MoveItem(item.transform, destination, sourcePosition, rotation, sourceRotation, .45f);
             Session.FinishAddition();
             Session.SetMessage("已倒入试剂，空烧杯仍在手中；点击空闲台面放下。");
             UpdateLiquid();
+        }
+
+        // Lightweight ballistic visual, not a pressure-projected FLIP liquid solver.
+        private void DrawGravityStream(Vector3 start, Vector3 end, float progress)
+        {
+            const int samples = 24;
+            float travelTime = Mathf.Sqrt(2 * Mathf.Max(.02f, start.y - end.y) / 9.81f);
+            Vector3 velocity = (end - start - .5f * Physics.gravity * travelTime * travelTime) / travelTime;
+            stream.positionCount = samples;
+            stream.startWidth = .009f * Mathf.Sqrt(Mathf.Clamp01((1 - progress) * 4));
+            stream.endWidth = stream.startWidth * .65f;
+            for (int i = 0; i < samples; i++)
+            {
+                float time = travelTime * i / (samples - 1);
+                stream.SetPosition(i, start + velocity * time + .5f * Physics.gravity * time * time);
+            }
         }
 
         private static IEnumerator MoveItem(Transform item, Vector3 from, Vector3 to, Quaternion a, Quaternion b, float duration)
@@ -138,20 +212,32 @@ namespace MRLab
         public void ResetExperiment()
         {
             StopAllCoroutines();
+            if (flipPour) flipPour.Clear();
+            if (lightweightPour) lightweightPour.Clear();
             Selected = null;
             HoverName = "";
             for (int i = 0; i < reagents.Length; i++)
             {
-                reagents[i].transform.SetPositionAndRotation(initialPositions[i], initialRotations[i]);
+                reagents[i].transform.localPosition = initialPositions[i];
+                reagents[i].transform.localRotation = initialRotations[i];
                 reagents[i].SetSelected(false);
                 var contents = reagents[i].transform.Find("ReagentLiquid");
-                if (contents) contents.gameObject.SetActive(true);
+                if (contents)
+                {
+                    contents.gameObject.SetActive(true);
+                    contents.localScale = liquidScales[i];
+                    contents.localPosition = liquidPositions[i];
+                    if (contents.TryGetComponent<LiquidSurfaceMotion>(out var surface)) surface.SetFillFraction(1);
+                }
             }
             bubbles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             foam.gameObject.SetActive(true);
             foam.localScale = Vector3.one;
             FoamEffect.ResetFoam();
             stream.enabled = false;
+            stream.positionCount = 2;
+            stream.startWidth = .008f;
+            stream.endWidth = .006f;
             Session.Reset();
             UpdateLiquid();
         }

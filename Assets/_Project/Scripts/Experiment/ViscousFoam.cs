@@ -9,6 +9,7 @@ namespace MRLab
     public sealed class ViscousFoam : MonoBehaviour
     {
         public Material whiteMaterial,dyedMaterial;
+        public BoxCollider supportTable;
         public Vector3 nozzle=new Vector3(0,.32f,0);
         public const float FullBatchVolume=.060f;
         private const float Gravity=12f;
@@ -79,6 +80,7 @@ namespace MRLab
         }
         private void FixedUpdate()
         {
+            surface.SupportTable = supportTable;
             float dt=Time.fixedDeltaTime; age+=dt;
             float addition=targetVolume-EmittedVolume;
             if(addition>.0000001f)
