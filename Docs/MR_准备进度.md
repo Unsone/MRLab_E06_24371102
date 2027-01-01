@@ -1,3 +1,5 @@
+> 历史版本记录。当前正式入口及验收以 [MR 说明](README.md) 和 [MR 验收](MR验收.md) 为准。
+
 # Quest 3S 电脑端准备
 
 Unity 2022.3.62f3c1，Meta Core / Interaction Essentials / Interaction OVR 205.0.0，OpenXR 1.14.3。

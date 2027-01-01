@@ -1,3 +1,5 @@
+> 历史版本记录。当前正式入口及验收以 [MR 说明](README.md) 和 [MR 验收](MR验收.md) 为准。
+
 # 大象牙膏 VR 版本
 
 本版本使用实际 PC 实验的烧杯、锥形瓶、试剂状态及泡沫表现，面向 Quest 3S 增加近距离裸手交互。依据《Quest3S MR 交互开发实训基础规范要求 V2.1》实现；按项目所有者要求，头显版本统一称为 VR，输出目录改为 `Builds/VR`，场景位于 `Assets/_Project/Scenes/VR/01_VR_Main.unity`。显示方式采用文档要求的 MR 透视。

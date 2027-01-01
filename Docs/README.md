@@ -1,85 +1,61 @@
-# 大象牙膏虚拟实验项目说明
+# 运行与复现
 
-课程：虚拟现实基础应用技术；作者：赵开明；学号：24371102。本文依据《大象牙膏实验虚拟仿真系统新版计划书 V2.0》的交付要求，记录当前 PC 版本的必要信息。项目按 PC、优化、VR、CAVE 阶段推进；下文区分已实现功能与后续目标。
+[项目首页](../README.md) · [技术设计](Engineering.md) · [验证记录](Validation.md) · [第三方资源](ThirdPartyAssets.md)
 
-## 启动与操作
+## 选择入口
 
-当前正式 PC 构建为 `Builds/PC/MRLab_E06_24371102.exe`。在项目根目录双击 [启动PC实验.cmd](../启动PC实验.cmd)，或直接运行该 exe。当前为 2026-10-28 小作业2修正版：保留实验桌作为场景设施，移除托盘，器皿和泡沫直接位于桌面。分发时必须包含整个 `Builds/PC` 文件夹。
+完整课程包解压后，从工程根目录双击 [启动PC实验.cmd](../启动PC实验.cmd)。GitHub 源码包不含程序，可下载 [Windows 发布包](https://github.com/Unsone/MRLab_E06_24371102/releases/latest)。Windows 程序要与其数据目录、UnityPlayer.dll 和 MonoBleedingEdge 放在一起。
 
-| 操作 | 功能 |
-| --- | --- |
-| 左键点击烧杯 | 拿起试剂烧杯，随鼠标移动 |
-| 手持时点击锥形瓶 | 倒入一份试剂，倒完继续拿着空杯 |
-| 点击反应区外空闲台面 | 放下烧杯，拒绝台外或与其他烧杯重叠的位置 |
-| 右键拖动／滚轮／中键拖动 | 旋转／缩放／平移视角 |
-| Home | 恢复初始视角 |
-| Esc | 放回本次拿起的位置 |
-| R 或重置按钮 | 恢复器材、补满试剂并清空本轮反应 |
-| 1—4／Enter | 拿起相应烧杯／添加所持试剂 |
+以下场景相对 `Assets/_Project/Scenes/`，程序相对 `Builds/Release/`。
 
-每种试剂只有一份，空杯不能重复添加。倾倒过程中暂不能换杯或放下，反应期间可以继续加入尚未使用的试剂。
+| 目标 | 场景 | 程序 |
+| --- | --- | --- |
+| 桌面实验 | [Test/95_PC_SpatialPanel](../Assets/_Project/Scenes/Test/95_PC_SpatialPanel.unity) | PC/ElephantToothpaste.exe |
+| Quest 3S 可定位台面 | [MR/01_MR_Main](../Assets/_Project/Scenes/MR/01_MR_Main.unity) | MR/ElephantToothpasteMR.apk |
+| Quest 固定台位 | [VR/01_VR_Main](../Assets/_Project/Scenes/VR/01_VR_Main.unity) | VR/ElephantToothpasteVR.apk |
+| 一隅千象五屏 | [CAVE/01_CAVE_Main](../Assets/_Project/Scenes/CAVE/01_CAVE_Main.unity) | CAVE/ElephantToothpasteCAVE.exe |
+| 普通显示器预览 | [CAVE/02_CAVE_Preview](../Assets/_Project/Scenes/CAVE/02_CAVE_Preview.unity) | CAVE_Preview/CavePreview.exe |
 
-## 环境与工程
+### PC
 
-| 项目 | 当前配置 |
-| --- | --- |
-| 引擎 | Unity 2022.3.62f3c1 |
-| 渲染与输入 | URP 14.0.12；Input System 1.14.2 |
-| 其他包 | TextMeshPro 3.0.9；Meta XR SDK Core 201.0.0 |
-| 平台 | Windows x86-64 |
-| 主场景 | `Assets/_Project/Scenes/PC/01_PC_Main.unity` |
-| 模型原件 | `SourceAssets/Models/Beaker_Empty_10cm`、`SourceAssets/Models/Erlenmeyer` |
-| Unity 使用的模型 | `Assets/_Project/Art/Models/Hunyuan` |
+左键点杯子，移动到锥形瓶并点击，自动倾倒后再点桌面空位。右键拖动环绕，中键平移，滚轮缩放。Home 恢复视角，Esc 取消拿取，R 重置。推荐首次按过氧化氢、洗洁精、食用色素、酵母催化液的顺序加料。观察反应后可尝试省略色素或洗洁精。
 
-版本以 `ProjectSettings/ProjectVersion.txt`、`Packages/manifest.json` 和 `packages-lock.json` 为准。计划书提出的 Unity 6、OpenXR/XRI 方案尚未迁移到当前工程。
+### Quest
 
-用上述 Unity 版本打开工程及主场景，点击 Play。发布当前场景使用菜单 **MRLab → Build Current PC Scene**，输出固定为 `Builds/PC`。不要用 **Build PC Demo Scene** 发布现有场景，该菜单会重建早期演示内容。旧构建位于 `Builds/Archive`，不作为当前运行入口。
+本次 APK 均为 ARM64、最低 API 32、版本码 7。可定位 MR 版沿用历史包名 `com.Unsone.MRLab.E06.VR`，固定台位版使用 `com.Unsone.MRLab.E06.FixedVR`。优先体验 MR 版。设备需允许开发者调试和手部跟踪。
 
-`ExperimentSession` 管理配料与反应；`ElephantToothpasteExperiment` 连接器材、倾倒和复位；`PCInteractionController`、`PCOrbitCamera` 负责桌面输入和视角；`ViscousFoam` 表现泡沫。VR/CAVE 后续替换输入与相机适配层，复用实验逻辑。
+```powershell
+adb devices
+adb install -r Builds/Release/MR/ElephantToothpasteMR.apk
+```
 
-## 实验设计与当前边界
+在头显中抓右侧青色把手调整台面，松手后触按「确认位置」。面板下方把手可独立移动面板。拿起烧杯靠近瓶口，手腕倾斜控制流量，扶正暂停。放杯时在桌面空位保持直立并短暂停留。「重置」保留台位，「重新定位」会清空进度。固定台位版直接进入操作。见 [器材清单](AssetList.md) 与 [MR 交互设计](ExperimentDesign.md)。
 
-实验台包含一只开放锥形瓶和四只试剂烧杯；托盘已移除。试剂为过氧化氢溶液、洗洁精、食用色素和酵母催化液，色素可选。当前采用酵母催化方案，与计划书中的碘离子催化示例不同。
+### CAVE
 
-- 过氧化氢与催化液接触后启动产气；无洗洁精时气体逸散，不形成稳定的大量泡沫。
-- 加入洗洁精后，新生成气体形成泡沫并喷出、落下和堆积；后加洗洁精不能收回此前逸散的气体。
-- 色素只影响颜色；反应结束后添加剩余试剂不会使已耗尽的过氧化氢重新产气。
-- 采用归一化有限反应物和固定步长更新。当前约 1 秒诱导、7 秒反应窗口属于教学演示时序，不是实测动力学。
-- 当前是点击触发的一份式倾倒，尚无按倾角连续流量、真实体积、倒偏洒出或容器接满的物料台账；不用于真实配方、温度或危险程度预测。
+单屏预览用左右方向键选杯，Enter 倾倒，两秒内按两次 R 重置，Esc 退出。五屏部署需对应的 nSpace 设备和授权服务，详见 [控制器与投影配置](CAVE.md)。单屏预览不模拟真实追踪。
 
-## 需求与验证
+## 从源码构建
 
-| 计划书要求 | 当前完成情况／证据 |
-| --- | --- |
-| F01 器材识别 | 已有文字标签及器皿；混元生成模型经 Blender 去隔板、补内壁和修整后接入 |
-| F02 取用与倾倒 | PC 拿取、倾倒、空杯保持和放下已实现；定量转移、倒偏与溢出记账待做 |
-| F03 反应过程 | 支持任意加入顺序、漏加和晚加；倾倒与反应状态分离 |
-| F04 三组对照 | 可观察无洗洁精、晚加及无色素；催化强度和初始总量对照待做 |
-| F05 暂停与复位 | 复位已实现并测试；暂停仿真且保留头部跟踪待 VR 阶段实现 |
-| F06 学习反馈 | 已有配料状态、提示和现象说明；知识题、操作记录及防护确认待做 |
-| F07 PC 与目标 VR | PC 构建可运行；目标头显接入、跨平台一致性及真机性能待验证 |
-| F08 CAVE | 跟踪、离轴投影、同步与实机验收待做 |
-| F09 增强功能 | 剖面教学、历史比较等不属于当前已交付功能 |
+1. Windows 上安装 Unity **2022.3.62f3c1** 和 Windows Build Support。头显构建另需 Android Build Support、SDK、NDK 和 OpenJDK。
+2. Unity Hub 打开含 Assets、Packages、ProjectSettings 的目录。首次导入需能访问 Unity 和 Meta 包源。使用 URP 14.0.12、Input System 1.14.2、OpenXR 1.14.3、Meta XR 205.0.0，具体见 [manifest](../Packages/manifest.json)。
+3. 在 Build Settings 切换到目标平台。在编辑器菜单选 **MRLab → Release → Windows** 或 **Quest VR and MR**。入口 [LabRelease.cs](../Assets/_Project/Scripts/Utility/Editor/LabRelease.cs) 使用已保存场景，无需先生成场景。旧的 Build PC Demo Scene 和 Create experiment scene 用于重建原型，会改写场景，日常发布请用 Release 菜单。
+4. Windows 默认生成 PC 和 CAVE 单屏版。若安装了课程提供的 `Packages/com.archifiction.nspace`，还会以 `MRLAB_NSPACE` 编译正式五屏版。公开源码不分发该 SDK。在 Unity 编辑器直接运行正式五屏场景时，先导入 SDK 并在 Standalone 的 Scripting Define Symbols 添加该符号。普通 PC 或单屏预览不需要它。
 
-计划书的 20 次重复操作、30/60/90 FPS 一致性、PC/VR p95 帧耗时、用户试用和 CAVE 实机指标尚未形成完整验收证据。后续交付需补充对应记录、性能对比、演示视频、VR 包与 CAVE 实际完成内容。
+命令行可在工程根目录执行以下 PowerShell。首次导入可能需要几分钟。每条命令完成后再执行下一条。
 
-## 资源来源
+```powershell
+$unity = 'D:/UnityHub/Editor/2022.3.62f3c1/Editor/Unity.exe'
+New-Item -ItemType Directory -Force Logs | Out-Null
+& $unity -batchmode -quit -projectPath $PWD.Path -buildTarget Win64 -executeMethod MRLab.Editor.LabRelease.Desktop -logFile "$PWD/Logs/Windows.log" | Out-Null
+& $unity -batchmode -quit -projectPath $PWD.Path -buildTarget Android -executeMethod MRLab.Editor.LabRelease.Headsets -logFile "$PWD/Logs/Quest.log" | Out-Null
+```
 
-| 资源 | 来源与处理 |
-| --- | --- |
-| 烧杯、锥形瓶 | 用户参考图 → Hunyuan3D-2.1 本地 AMD DirectML 生成 → Blender 修复；原始输出及修复文件保留在 `SourceAssets/Models`。参考图来源授权未另行核实 |
-| Hunyuan3D-2.1 | 腾讯模型及代码；许可原文见 `SourceAssets/Models/Hunyuan3D/vendor/LICENSE`，使用与分发以原文为准 |
-| 实验台、泡沫、界面 | 项目代码及程序几何生成；透明器皿使用 Unity URP 材质 |
-| 思源黑体 | Adobe Source Han Sans SC Bold，SIL OFL 1.1；生成 TMP 字体图集 |
-| Unity URP、Input System、TMP | Unity 包；许可见各包附带文件 |
-| Meta XR SDK | Meta 包；许可见包附带文件，当前安装不代表已完成 VR 适配 |
+各目标完成时写出 `LAB_PLAYER_PASS`，整组完成时写出 `LAB_RELEASE_PASS`。若没有课程插件，日志还会提示跳过五屏版。
 
-器材保持独立交互根节点与简化碰撞体，模型放在 `HunyuanVisual` 子节点；替换外观时保留 `LabItem`、`PourSpout`、液体和泡沫引用。当前场景锥形瓶高 0.28 m、烧杯高 0.16 m，属于展示比例，未按参考图标注容量校准。
+## 原始资料
 
-
-## 小作业2材料
-
-建模范围及软件优化对比见 [建模清单与对比](HW02_建模清单与对比.md)。Docs 中21–25号文件分别为算法描述、输入、原始结果、软件描述与优化结果，格式按 Lecture03 第15页提交要求组织。桌子作为场景设施保留，不冒充自动建模成果。
-
-
-2026-10-28 无托盘版本构建成功（0错误、1条Meta推荐配置警告），31项自动运行检查通过，新增托盘移除、桌面支撑高度和锥形瓶对齐检查；原有持有、放置、倾倒、重置及反应回归继续通过。日志：`Logs/HW02NoTrayBuild.log`、`Logs/HW02NoTrayRuntime.log`；提交包中的 `Docs/PC验证结果.txt` 保留检查摘要。相机渲染已检查，不等同于人工端到端或VR性能验收。
+- [器皿清单及对比](HW02_建模清单与对比.md) · [烧杯](../SourceAssets/Models/Beaker_Empty_10cm/README.md) · [锥形瓶](../SourceAssets/Models/Erlenmeyer/README.md)
+- [本地混元建模](../SourceAssets/Models/Hunyuan3D/README.md) 为可选工具。模型权重与 Python 环境按需安装，直接体验时使用工程自带的 FBX。
+- [交互小作业](HW05_三维交互.md) · [离线渲染](../RenderStudies/AdvancedLab/README.md) · [仿真工程](../RenderStudies/PhysicsSimulation)
+- 编号 21–25 的文件记录建模输入、算法结果和优化结果。早期验收日志、旧场景和历史文档保留当时的版本信息。正式入口以本页为准。

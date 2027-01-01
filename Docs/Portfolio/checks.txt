@@ -1,0 +1,86 @@
+[WinNoXR]
+PC_DEMO_RULE_TESTS_PASSED: 24 permutations; optional dye; no soap; delayed soap; exhausted reagent; reset.
+FOAM_STAGE time=1.6 emitted=0.02287297 rendered=0.02477161 error=0.08300798 disconnected=0
+FOAM_STAGE time=2 emitted=0.03304023 rendered=0.03197581 error=0.03433618 disconnected=0
+FOAM_STAGE time=2.6 emitted=0.04331773 rendered=0.0427563 error=0.0440906 disconnected=0
+FOAM_STAGE time=4 emitted=0.05455692 rendered=0.06350321 error=0.01429729 disconnected=0
+FOAM_STAGE time=8 emitted=0.05999998 rendered=0.08524406 error=0.05723305 disconnected=4.488438E-05
+FOAM_GEOMETRY: peak=1.578306 pile=0.3718953 volume=0.08521674 error=0.05205888 near=0.2074821 outer=0.1180812 outside=0 centreDrop=0.008365355 heightDrop=0.01731569 maxStep=0.0033343
+FOAM_SETTLED drift=0 expansionRatio=0.3499998 burstDescent=0.2551312 crestDropDuration=0.3199997
+LAB_RULES_PASS
+LAB_PLAYER_PASS PC/ElephantToothpaste.exe 0 errors
+LAB_PLAYER_PASS CAVE_Preview/CavePreview.exe 0 errors
+LAB_PLAYER_PASS CAVE/ElephantToothpasteCAVE.exe 0 errors
+LAB_RELEASE_PASS
+
+[FinalHeadsets]
+PC_DEMO_RULE_TESTS_PASSED: 24 permutations; optional dye; no soap; delayed soap; exhausted reagent; reset.
+FOAM_STAGE time=1.6 emitted=0.02287297 rendered=0.02477161 error=0.08300798 disconnected=0
+FOAM_STAGE time=2 emitted=0.03304023 rendered=0.03197581 error=0.03433618 disconnected=0
+FOAM_STAGE time=2.6 emitted=0.04331773 rendered=0.0427563 error=0.0440906 disconnected=0
+FOAM_STAGE time=4 emitted=0.05455692 rendered=0.06350321 error=0.01429729 disconnected=0
+FOAM_STAGE time=8 emitted=0.05999998 rendered=0.08524406 error=0.05723305 disconnected=4.488438E-05
+FOAM_GEOMETRY: peak=1.578306 pile=0.3718953 volume=0.08521674 error=0.05205888 near=0.2074821 outer=0.1180812 outside=0 centreDrop=0.008365355 heightDrop=0.01731569 maxStep=0.0033343
+FOAM_SETTLED drift=0 expansionRatio=0.3499998 burstDescent=0.2551312 crestDropDuration=0.3199997
+LAB_RULES_PASS
+LAB_PLAYER_PASS MR/ElephantToothpasteMR.apk 0 errors
+LAB_PLAYER_PASS VR/ElephantToothpasteVR.apk 0 errors
+LAB_RELEASE_PASS
+
+[CleanPC3]
+PC_DEMO_RULE_TESTS_PASSED: 24 permutations; optional dye; no soap; delayed soap; exhausted reagent; reset.
+FOAM_STAGE time=1.6 emitted=0.02287297 rendered=0.02477161 error=0.08300798 disconnected=0
+FOAM_STAGE time=2 emitted=0.03304023 rendered=0.03197581 error=0.03433618 disconnected=0
+FOAM_STAGE time=2.6 emitted=0.04331773 rendered=0.0427563 error=0.0440906 disconnected=0
+FOAM_STAGE time=4 emitted=0.05455692 rendered=0.06350321 error=0.01429729 disconnected=0
+FOAM_STAGE time=8 emitted=0.05999998 rendered=0.08524406 error=0.05723305 disconnected=4.488438E-05
+FOAM_GEOMETRY: peak=1.578306 pile=0.3718953 volume=0.08521674 error=0.05205888 near=0.2074821 outer=0.1180812 outside=0 centreDrop=0.008365355 heightDrop=0.01731569 maxStep=0.0033343
+FOAM_SETTLED drift=0 expansionRatio=0.3499998 burstDescent=0.2551312 crestDropDuration=0.3199997
+LAB_RULES_PASS
+LAB_PLAYER_PASS PC/ElephantToothpaste.exe 0 errors
+LAB_PLAYER_PASS CAVE_Preview/CavePreview.exe 0 errors
+LAB_RELEASE_PASS
+
+[Shipped-interaction]
+INTERACTION_CHECK_PASS: Desktop adapters wired
+INTERACTION_CHECK_PASS: Generated beaker replaces primitive
+INTERACTION_CHECK_PASS: Generated beaker replaces primitive
+INTERACTION_CHECK_PASS: Generated beaker replaces primitive
+INTERACTION_CHECK_PASS: Generated beaker replaces primitive
+INTERACTION_CHECK_PASS: Generated flask attached
+INTERACTION_CHECK_PASS: Tray removed from active scene
+INTERACTION_CHECK_PASS: Foam rests on tabletop without tray offset
+INTERACTION_CHECK_PASS: Flask aligned to tabletop
+INTERACTION_CHECK_PASS: Held beaker follows pointer ray
+INTERACTION_CHECK_PASS: Cannot silently replace held cup
+INTERACTION_CHECK_PASS: Reject outside table
+INTERACTION_CHECK_PASS: Reject occupied reaction area
+INTERACTION_CHECK_PASS: Reject occupied beaker footprint
+INTERACTION_CHECK_PASS: Pour commits and keeps cup held
+INTERACTION_CHECK_PASS: Used beaker visibly empty
+INTERACTION_CHECK_PASS: Empty cup cannot add twice
+INTERACTION_CHECK_PASS: Place empty cup on free table
+INTERACTION_CHECK_PASS: Cancel restores latest pickup position
+INTERACTION_CHECK_PASS: Reset interrupts pour safely
+INTERACTION_CHECK_PASS: Reset refills cup
+INTERACTION_CHECK_PASS: Reset refills cup
+INTERACTION_CHECK_PASS: Reset refills cup
+INTERACTION_CHECK_PASS: Reset refills cup
+INTERACTION_CHECK_PASS: Orbit and zoom change actual camera
+INTERACTION_CHECK_PASS: Vessel remains pickable from orbited viewpoint
+INTERACTION_CHECK_PASS: Home restores view
+INTERACTION_CHECK_PASS: Cup retained after reagent 1
+INTERACTION_CHECK_PASS: Cup retained after reagent 0
+INTERACTION_CHECK_PASS: Cup retained after reagent 3
+INTERACTION_CHECK_PASS: Chemistry and foam still run through new flow
+FREE_INTERACTION_RUNTIME_PASSED
+
+[Shipped-demo]
+JET_CONNECTIVITY disconnectedFraction=0
+EARLY_SETTLING displacement=0.1647176
+FOAM_METRICS peak=1.578305 deposited=0.9999999 points=345 pileHeight=0.415577 quadrants=4
+DEPOSIT_METRICS supportedDrift=0.005728485 matureSamples=345 centreDrop=-8.195639E-08 maxStep=0.003334291 meshVertices=10674 outsideTray=1 floor=0
+VOLUME_METRICS emitted=0.05999998 expansion=0.02099998 deposited=0.05999998 airborne=3.72529E-09 mesh=0.0859387 meshError=0.06097199 spillFraction=0.005950361 nearThickness=0.2121429 outerThickness=0.114224 baseDeviation=0 burstDescent=0.2520529
+SETTLED_METRICS drift=0 expansionRatio=0.3499998 volumeChange=0 crestDropDuration=0.3200073
+SWELL_RENDER_RATIO expandedToBase=1.263116
+PC_DEMO_PLAYER_VERIFICATION_PASSED: arbitrary order, optional dye, white foam, falling pile, gas without soap, spent batch, reset.
