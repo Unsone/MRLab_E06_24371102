@@ -11,6 +11,7 @@ namespace MRLab
         public LabItem item;
         public Grabbable grabbable;
         public HandGrabInteractable handGrab;
+        private HandGrabInteractable rightGrab;
         public Rigidbody body;
         public VRExperimentController controller;
         public bool Held => grabbable && grabbable.SelectingPointsCount > 0;
@@ -110,7 +111,7 @@ namespace MRLab
             {
                 bool clear = Time.time - releaseTime > .5f && releasedHands.All(h =>
                     !h || Vector3.Distance(h.GetHandGrabPose().position, transform.position) > .16f);
-                if (clear) { handGrab.enabled = true; releasedHands = null; }
+                if (clear) { EnableGrab(true); releasedHands = null; }
                 return;
             }
             var support = controller.Tabletop;
@@ -145,9 +146,11 @@ namespace MRLab
                     otherCollider, other.transform.position, other.transform.rotation, out _, out _))
                 { placementTime = 0; return; }
             }
-            releasedHands = handGrab.SelectingInteractors.ToArray();
+            releasedHands = rightGrab
+                ? handGrab.SelectingInteractors.Concat(rightGrab.SelectingInteractors).Distinct().ToArray()
+                : handGrab.SelectingInteractors.ToArray();
             foreach (var hand in releasedHands) hand.ForceRelease();
-            handGrab.enabled = false;
+            EnableGrab(false);
             releaseTime = Time.time;
             AssistedPour = ReturningToHand = false;
             body.isKinematic = true;
@@ -162,13 +165,49 @@ namespace MRLab
         {
             home = transform.localPosition;
             homeRotation = transform.localRotation;
+            // 旧场景把左右手混成了一组尺寸样本。每只手单独匹配一个握姿。
+            if (!handGrab || handGrab.HandGrabPoses.Count == 0) return;
+            var poses = handGrab.HandGrabPoses.Where(p => p && p.HandPose != null);
+            var left = poses.FirstOrDefault(p => p.HandPose.Handedness == Oculus.Interaction.Input.Handedness.Left);
+            var right = poses.FirstOrDefault(p => p.HandPose.Handedness == Oculus.Interaction.Input.Handedness.Right);
+            if (!left || !right) return;
+            handGrab.InjectOptionalHandGrabPoses(new System.Collections.Generic.List<HandGrabPose> { left });
+            var node = new GameObject("RightHandGrip");
+            node.SetActive(false);
+            node.transform.SetParent(transform, false);
+            rightGrab = node.AddComponent<HandGrabInteractable>();
+            rightGrab.InjectRigidbody(body);
+            rightGrab.InjectOptionalPointableElement(grabbable);
+            rightGrab.InjectSupportedGrabTypes(handGrab.SupportedGrabTypes);
+            rightGrab.InjectOptionalHandGrabPoses(new System.Collections.Generic.List<HandGrabPose> { right });
+            rightGrab.enabled = handGrab.enabled;
+            node.SetActive(true);
+        }
+
+        private void EnableGrab(bool enabledNow)
+        {
+            handGrab.enabled = enabledNow;
+            if (rightGrab) rightGrab.enabled = enabledNow;
+        }
+
+        public void SetTableLocked(bool locked)
+        {
+            // 确认前后都从桌面局部坐标对齐，避免物理插值把杯子拉回上一帧。
+            body.interpolation = RigidbodyInterpolation.None;
+            body.isKinematic = true;
+            body.useGravity = locked;
+            body.detectCollisions = locked;
+            transform.SetLocalPositionAndRotation(home, homeRotation);
+            body.position = transform.position;
+            body.rotation = transform.rotation;
+            EnableGrab(locked);
         }
 
         public void Restore()
         {
             AssistedPour = ReturningToHand = false;
             releasedHands = null;
-            handGrab.enabled = true;
+            EnableGrab(true);
             placementArmed = false;
             placementTime = 0;
             body.isKinematic = true;
@@ -198,8 +237,17 @@ namespace MRLab
 
         private void LateUpdate()
         {
+            if (!controller || !controller.TableLocked)
+            {
+                if (controller) transform.SetLocalPositionAndRotation(home, homeRotation);
+                item.SetSelected(false);
+                return;
+            }
             CheckTablePlacement();
             bool held = Held;
+            item.SetSelected(!held && ((handGrab && handGrab.isActiveAndEnabled &&
+                handGrab.State == InteractableState.Hover) || (rightGrab && rightGrab.isActiveAndEnabled &&
+                rightGrab.State == InteractableState.Hover)));
             if (held && AssistedPour) ApplyAssistedPose();
             else if (held && ReturningToHand)
             {
@@ -212,7 +260,6 @@ namespace MRLab
             else if (!held) AssistedPour = ReturningToHand = false;
             if (held != wasHeld)
             {
-                item.SetSelected(held);
                 if (!held)
                 {
                     // Hand tracking can place the cup partly inside the tabletop.

@@ -31,7 +31,7 @@ namespace MRLab
             Check(!input.TryPlace(new Vector3(2, .89f, 0)), "Reject outside table");
             Check(!input.TryPlace(new Vector3(0, .89f, .1f)), "Reject occupied reaction area");
             Check(!input.TryPlace(e.reagents[1].transform.position), "Reject occupied beaker footprint");
-            e.AddSelected(); yield return new WaitForSeconds(1.9f);
+            e.AddSelected(); yield return new WaitWhile(() => e.Session.IsAdding);
             Check(e.Session.Has(Reagent.Peroxide) && e.Selected == first && !e.Session.IsAdding, "Pour commits and keeps cup held");
             Check(!first.transform.Find("ReagentLiquid").gameObject.activeSelf, "Used beaker visibly empty");
             e.AddSelected(); Check(e.Session.Step == 1 && !e.Session.IsAdding, "Empty cup cannot add twice");
@@ -52,7 +52,7 @@ namespace MRLab
             orbit.ResetView(); Check(Vector3.Distance(original,camera.transform.position)<.001f, "Home restores view");
             yield return new WaitForEndOfFrame(); Capture(Path.Combine(output,"01_Ready.png")); yield return new WaitForSeconds(.5f);
             foreach (int index in new[]{1,0,3})
-            { e.Select(e.reagents[index]); e.AddSelected(); yield return new WaitForSeconds(1.9f); Check(e.Selected == e.reagents[index], "Cup retained after reagent " + index); e.CancelSelection(); }
+            { e.Select(e.reagents[index]); e.AddSelected(); yield return new WaitWhile(() => e.Session.IsAdding); Check(e.Selected == e.reagents[index], "Cup retained after reagent " + index); e.CancelSelection(); }
             Check(e.Session.Stage == ExperimentStage.Reacting && e.FoamEffect.PointCount > 0, "Chemistry and foam still run through new flow");
             yield return new WaitForSeconds(1);
             yield return new WaitForEndOfFrame(); Capture(Path.Combine(output,"03_Reaction.png")); yield return new WaitForSeconds(.5f);

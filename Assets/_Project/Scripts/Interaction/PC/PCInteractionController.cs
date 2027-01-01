@@ -34,8 +34,21 @@ namespace MRLab
             if (!plane.Raycast(ray, out float distance) || distance > 20) return;
             Vector3 point = ray.GetPoint(distance);
             point.x = Mathf.Clamp(point.x, -1.15f, 1.15f); point.z = Mathf.Clamp(point.z, -.65f, .65f);
+            experiment.Selected.SetSelected(false);
             experiment.Selected.transform.position = point;
         }
+        private LabItem hovered;
+
+        private void SetHover(LabItem next)
+        {
+            if (hovered == next) return;
+            if (hovered && hovered != experiment.Selected) hovered.SetSelected(false);
+            hovered = next;
+            if (hovered) hovered.SetSelected(true);
+        }
+
+        private void OnDisable() => SetHover(null);
+
         private void Update()
         {
             var keyboard = Keyboard.current;
@@ -51,7 +64,7 @@ namespace MRLab
             }
             experiment.HoverName = "";
             var mouse = Mouse.current;
-            if (mouse == null || !viewCamera.pixelRect.Contains(mouse.position.ReadValue()) || (EventSystem.current && EventSystem.current.IsPointerOverGameObject())) return;
+            if (mouse == null || !viewCamera.pixelRect.Contains(mouse.position.ReadValue()) || (EventSystem.current && EventSystem.current.IsPointerOverGameObject())) { SetHover(null); return; }
             Ray ray = viewCamera.ScreenPointToRay(mouse.position.ReadValue());
             FollowPointer(ray);
             LabItem target = null; float nearest = float.PositiveInfinity;
@@ -60,6 +73,7 @@ namespace MRLab
                 var item = hit.collider.GetComponentInParent<LabItem>();
                 if (item && item != experiment.Selected && hit.distance < nearest) { target = item; nearest = hit.distance; }
             }
+            SetHover(!experiment.Selected && target && !target.isVessel ? target : null);
             if (target) experiment.HoverName = target.DisplayName;
             if (!mouse.leftButton.wasPressedThisFrame || mouse.rightButton.isPressed || mouse.middleButton.isPressed || experiment.Session.IsAdding) return;
             if (target) { experiment.Select(target); return; }

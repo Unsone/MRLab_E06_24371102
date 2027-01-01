@@ -23,7 +23,7 @@ namespace MRLab.Editor
 {
     public static class VRBuild
     {
-        public const string ScenePath = "Assets/_Project/Scenes/VR/01_VR_Main.unity";
+        public const string ScenePath = "Assets/_Project/Scenes/MR/01_MR_Main.unity";
         public const float WorkstationScale = .8f;
         private static TMP_FontAsset font;
         private static Material teal, dark;
@@ -34,7 +34,7 @@ namespace MRLab.Editor
         {
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             Directory.CreateDirectory("Logs");
-            Directory.CreateDirectory("Assets/_Project/Scenes/VR");
+            Directory.CreateDirectory("Assets/_Project/Scenes/MR");
             Directory.CreateDirectory("Assets/_Project/Materials/VR");
             var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/PC/01_PC_Main.unity");
             var experiment = Object.FindObjectOfType<ElephantToothpasteExperiment>();
@@ -69,7 +69,7 @@ namespace MRLab.Editor
                 if (t.name == "Floor" || t.name == "BackWall" || t.name == "WallStripe") t.gameObject.SetActive(false);
             table.position = new Vector3(0, 0, .65f); // Place source children before applying final workstation offset.
 
-            var adapter = new GameObject("VRExperimentAdapter");
+            var adapter = new GameObject("MR");
             adapter.transform.SetParent(GameObject.Find("_Interaction").transform, false);
             var controller = adapter.AddComponent<VRExperimentController>();
             controller.experiment = experiment;
@@ -98,6 +98,15 @@ namespace MRLab.Editor
                     root.transform.rotation = Quaternion.identity;
                 }
 
+            var xr = new GameObject("_XR").transform;
+            foreach (var rig in scene.GetRootGameObjects())
+                if (rig != xr.gameObject && (rig.GetComponentInChildren<OVRManager>(true) ||
+                    rig.GetComponentsInChildren<MonoBehaviour>(true).Any(c => c && c.GetType().Name == "OVRCameraRigRef")))
+                    rig.transform.SetParent(xr, true);
+            var debug = GameObject.Find("_Debug");
+            if (debug) debug.SetActive(false);
+            var interactables = new GameObject("Interactables").transform;
+            interactables.SetParent(table, false);
             var labItems = new List<VRLabItem>();
             foreach (var item in experiment.reagents.Concat(new[] { controller.vessel.GetComponent<LabItem>() }))
             {
@@ -118,17 +127,17 @@ namespace MRLab.Editor
                 body.interpolation = RigidbodyInterpolation.Interpolate;
                 body.drag = 2;
                 body.angularDrag = 4;
-                // Use the same unconstrained near-grab path as the working handles.
-                // Sample-derived poses are not yet calibrated to these vessel meshes;
-                // they must not restrict the valid grip locations during device testing.
-                hand.InjectOptionalHandGrabPoses(new List<HandGrabPose>());
+                item.transform.SetParent(interactables, true);
+                if (item.isVessel || item.reagent == Reagent.Peroxide) AddPoses(hand, item.isVessel);
+                else hand.InjectOptionalHandGrabPoses(new List<HandGrabPose>());
+                hand.enabled = false;
                 foreach (var collider in item.GetComponents<Collider>())
                 {
                     collider.enabled = true;
                     collider.isTrigger = false;
                 }
-                Directory.CreateDirectory("Assets/_Project/Prefabs/Interactables/VR");
-                PrefabUtility.SaveAsPrefabAsset(item.gameObject, "Assets/_Project/Prefabs/Interactables/VR/" + item.name + ".prefab");
+                Directory.CreateDirectory("Assets/_Project/Prefabs/Interactables/MR");
+                PrefabUtility.SaveAsPrefabAsset(item.gameObject, "Assets/_Project/Prefabs/Interactables/MR/" + item.name + ".prefab");
                 labItems.Add(component);
             }
             controller.items = labItems.ToArray();
@@ -136,30 +145,45 @@ namespace MRLab.Editor
             poseSources.Clear();
             SceneManager.SetActiveScene(scene);
 
-            var dataPanel = new GameObject("ReadOnlyDataPanel").transform;
+            var handle = Handle("TableGrabHandles", table, new Vector3(.56f, .92f, -.32f));
+            controller.tableGrip = MakeGrab(handle, table, out _, out _);
+            var fixedAxis = new TransformerUtils.ConstrainedAxis { ConstrainAxis = true,
+                AxisRange = new TransformerUtils.FloatRange { Min = 0, Max = 0 } };
+            handle.GetComponent<GrabFreeTransformer>().InjectOptionalRotationConstraints(
+                new TransformerUtils.RotationConstraints { XAxis = fixedAxis, YAxis = fixedAxis, ZAxis = fixedAxis });
+            Label("移动实验台", handle.transform, new Vector3(0, .055f, 0), .025f, new Vector2(.32f, .06f));
+            var dataPanel = new GameObject("ReadOnlyWorldSpaceUI").transform;
             dataPanel.SetParent(table, false);
             dataPanel.localPosition = new Vector3(0, 1.28f, .3f);
             Box("Background", dataPanel, Vector3.zero, new Vector3(.72f, .26f, .018f), dark, false);
             controller.status = Label("实验状态", dataPanel, new Vector3(0, 0, -.015f), .026f, new Vector2(.67f, .23f));
 
-            var panel = new GameObject("NearUIPanel").transform;
+            var panel = new GameObject("NearUIPanelRoot").transform;
             panel.SetParent(GameObject.Find("_UI").transform, false);
             panel.position = new Vector3(-.54f, 1.23f, .24f);
             panel.rotation = Quaternion.Euler(0, -15, 0);
             Box("Background", panel, Vector3.zero, new Vector3(.44f, .44f, .018f), dark, false);
             controller.instructions = Label("操作说明", panel, new Vector3(0, .1f, -.02f), .019f, new Vector2(.4f, .2f));
 
-            Button(panel, new Vector3(-.105f, -.06f, -.02f), "重置实验", controller, VRPokeAction.Action.Reset);
+            controller.confirmButton = Button(panel, new Vector3(-.105f, -.06f, -.02f), "确认位置", controller, VRPokeAction.Action.Confirm);
+            controller.repositionButton = Button(panel, new Vector3(0, -.145f, -.02f), "重新定位", controller, VRPokeAction.Action.Reposition);
+            controller.resetButton = Button(panel, new Vector3(-.105f, -.06f, -.02f), "重置实验", controller, VRPokeAction.Action.Reset);
             Button(panel, new Vector3(.105f, -.06f, -.02f), "退出程序", controller, VRPokeAction.Action.Quit);
             var panelHandle = Handle("PanelMoveHandle", panel, new Vector3(0, -.25f, 0));
-            MakeGrab(panelHandle, panel, out _, out _);
+            controller.panelGrip = MakeGrab(panelHandle, panel, out _, out _);
 
             // Scale the complete workstation after placing all children so vessels,
             // colliders, effects and local reset poses remain in the same frame.
-            table.localScale = Vector3.one * WorkstationScale;
+            foreach (Transform child in table)
+            {
+                child.localPosition *= WorkstationScale;
+                child.localScale *= WorkstationScale;
+            }
+            controller.resetButton.SetActive(false);
+            controller.repositionButton.SetActive(false);
             table.position = new Vector3(0, -.03f, .45f);
             controller.ConfigureTableSupport();
-            dataPanel.localScale = Vector3.one / WorkstationScale;
+            dataPanel.localScale = Vector3.one;
             controller.mouthRadius *= WorkstationScale;
             controller.maximumPourHeight *= WorkstationScale;
             ConfigureRig();
@@ -167,6 +191,7 @@ namespace MRLab.Editor
             ValidateScene(controller);
             VRVerification.Run();
             EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
             Debug.Log("VR_EXPERIMENT_SCENE_CREATED");
         }
@@ -198,23 +223,32 @@ namespace MRLab.Editor
             {
                 var matching = poseSources.Where(p => p.HandPose.Handedness == side).ToArray();
                 if (matching.Length == 0) throw new Exception("Official pose missing for " + side);
-                string sourceName = flask ? "SimpleGrab2PalmGrab" : "SimpleGrab4ComboGrab";
-                var source = matching.First(p => p.GetComponentInParent<Rigidbody>().name == sourceName);
-                var pose = new GameObject((flask ? "FlaskNeck_" : "BeakerWrap_") + side).AddComponent<HandGrabPose>();
-                pose.transform.SetParent(hand.transform, false);
-                EditorUtility.CopySerialized(source, pose);
-                pose.InjectRelativeTo(hand.transform);
-                pose.InjectOptionalSurface(null);
-                float sign = side == Oculus.Interaction.Input.Handedness.Left ? -1 : 1;
-                pose.transform.localPosition = new Vector3(sign * (flask ? .028f : .045f), flask ? .19f : .065f, -.015f);
-                pose.transform.localRotation = source.RelativePose.rotation;
-                pose.transform.localScale = Vector3.one;
-                authored.Add(pose);
+                string sourceName = flask ? "SimpleGrab4ComboGrab" : "SimpleGrab2PalmGrab";
+                var seeds = matching.Where(p => p.GetComponentInParent<Rigidbody>().name == sourceName).ToArray();
+                if (seeds.Length == 0) throw new Exception("Missing pose template " + sourceName);
+                foreach (var source in seeds.Take(3))
+                {
+                    var origin = source.GetComponentInParent<Rigidbody>().transform;
+                    var offset = Quaternion.Inverse(origin.rotation) * (source.transform.position - origin.position);
+                    // Preserve wrist and finger orientation together. Adapt contact to the cup wall or neck.
+                    var horizontal = Vector3.ProjectOnPlane(offset, Vector3.up);
+                    var grip = new Vector3(0, flask ? .215f : .075f, 0);
+                    var wrist = grip + horizontal.normalized * (flask ? .091f : .115f)
+                        + Vector3.up * Mathf.Clamp(offset.y, -.055f, .055f);
+                    var pose = new GameObject((flask ? "FlaskNeck_" : "BeakerWrap_") + side + "_" + authored.Count).AddComponent<HandGrabPose>();
+                    pose.transform.SetParent(hand.transform, false);
+                    EditorUtility.CopySerialized(source, pose);
+                    pose.InjectRelativeTo(hand.transform);
+                    pose.InjectOptionalSurface(null);
+                    pose.transform.localPosition = wrist;
+                    pose.transform.localRotation = Quaternion.Inverse(origin.rotation) * source.transform.rotation;
+                    authored.Add(pose);
+                }
             }
             hand.InjectOptionalHandGrabPoses(authored);
         }
 
-        private static void Button(Transform panel, Vector3 position, string title, VRExperimentController controller, VRPokeAction.Action action)
+        private static GameObject Button(Transform panel, Vector3 position, string title, VRExperimentController controller, VRPokeAction.Action action)
         {
             var obj = new GameObject("Poke_" + action);
             obj.transform.SetParent(panel, false);
@@ -234,6 +268,7 @@ namespace MRLab.Editor
             handler.poke = poke;
             handler.action = action;
             handler.visual = visual.transform;
+            return obj;
         }
 
         private static TMP_Text Label(string value, Transform parent, Vector3 position, float size, Vector2 bounds, bool scaledParent = false)
@@ -347,7 +382,7 @@ namespace MRLab.Editor
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
-            PlayerSettings.Android.bundleVersionCode = 4;
+            PlayerSettings.Android.bundleVersionCode = 6;
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.Unsone.MRLab.E06.VR");
         }
 
@@ -357,7 +392,62 @@ namespace MRLab.Editor
             if (Object.FindObjectsOfType<HandGrabInteractor>().Length < 2 || Object.FindObjectsOfType<PokeInteractor>().Length < 2) throw new Exception("Near hand rig incomplete");
             foreach (var c in Object.FindObjectsOfType<MonoBehaviour>())
                 if (c.enabled && (c.GetType().Name.Contains("RayInteractor") || c.GetType().Name.Contains("DistanceGrab") || c.GetType().Name.Contains("DistanceHandGrab"))) throw new Exception("Forbidden interactor active: " + c.name);
-            File.WriteAllText("Logs/VRSceneValidation.txt", "PASS: 5 vessels; near hand grab/poke rig; no active remote interactors; 2 poke actions (reset/quit); fixed table; movable panel; solid tabletop.\nHardware hand fit and passthrough pending.");
+            if (!controller.tableGrip || !controller.panelGrip || !controller.Tabletop ||
+                controller.items.Any(i => i.handGrab.enabled || !i.transform.IsChildOf(controller.table)))
+                throw new Exception("Positioning phase configured incorrectly");
+            var special = controller.items.Where(i => i.handGrab.HandGrabPoses.Count > 0).ToArray();
+            if (special.Length != 2 || !special.Any(i => i.item.isVessel) ||
+                special.Any(i => i.handGrab.HandGrabPoses.Select(p => p.HandPose.Handedness).Distinct().Count() != 2))
+                throw new Exception("Expected bilateral dedicated poses on two vessels");
+            if (Object.FindObjectsOfType<VRPokeAction>(true).Select(a => a.action).Distinct().Count() != 4 ||
+                !controller.status.transform.IsChildOf(controller.table) || controller.panelGrip.transform.IsChildOf(controller.table))
+                throw new Exception("Panel separation failed");
+            File.WriteAllText("Logs/VRSceneValidation.txt", "PASS: five locked vessels, two bilateral grip sets, independent panel, four actions, tabletop and positioning handle. Hand fit pending.");
+        }
+
+        public static void BuildHeadsetVariants()
+        {
+            ConfigureAndroid();
+            AssetDatabase.SaveAssets();
+            var oldName = PlayerSettings.productName;
+            try
+            {
+                foreach (var mode in new[] { "VR", "MR" })
+                {
+                    var settings = XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Android);
+                    if (!settings || !settings.Manager || !settings.Manager.activeLoaders.Any(loader => loader is OpenXRLoader))
+                        throw new Exception("Missing Android OpenXR loader for " + mode);
+                    PlayerSettings.productName = "Elephant Toothpaste " + mode;
+                    var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+                        scenes = new[] { $"Assets/_Project/Scenes/{mode}/01_{mode}_Main.unity" },
+                        locationPathName = $"Builds/{mode}/ElephantToothpaste{mode}.apk",
+                        target = BuildTarget.Android
+                    });
+                    if (report.summary.result != BuildResult.Succeeded)
+                        throw new Exception(mode + " build failed");
+                }
+            }
+            finally { PlayerSettings.productName = oldName; }
+        }
+
+        // 只打包当前 MR 场景，不重新生成器材和手势预制体。
+        public static void BuildExistingMR()
+        {
+            ConfigureAndroid();
+            AssetDatabase.SaveAssets();
+            var oldName = PlayerSettings.productName;
+            try
+            {
+                PlayerSettings.productName = "Elephant Toothpaste MR";
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+                    scenes = new[] { ScenePath },
+                    locationPathName = "Builds/MR/ElephantToothpasteMR.apk",
+                    target = BuildTarget.Android
+                });
+                if (report.summary.result != BuildResult.Succeeded)
+                    throw new Exception("MR build failed: " + report.summary.result);
+            }
+            finally { PlayerSettings.productName = oldName; }
         }
 
         public static void Build()
@@ -365,13 +455,13 @@ namespace MRLab.Editor
             try
             {
                 CreateScene();
-                Directory.CreateDirectory("Builds/VR");
+                Directory.CreateDirectory("Builds/MR");
                 var previousName = PlayerSettings.productName;
                 BuildReport report;
                 try
                 {
-                    PlayerSettings.productName = "Elephant Toothpaste VR";
-                    report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = "Builds/VR/ElephantToothpasteVR.apk", target = BuildTarget.Android, options = BuildOptions.None });
+                    PlayerSettings.productName = "Elephant Toothpaste MR";
+                    report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = "Builds/MR/ElephantToothpasteMR.apk", target = BuildTarget.Android, options = BuildOptions.None });
                 }
                 finally { PlayerSettings.productName = previousName; }
                 File.WriteAllText("Logs/VRBuildResult.txt", report.summary.result + " errors=" + report.summary.totalErrors);

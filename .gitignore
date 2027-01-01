@@ -75,3 +75,17 @@ __pycache__/
 /RenderStudies/PhysicsSimulation/final/cache/
 
 /RenderStudies/PhysicsSimulation/final/frames*/
+
+# NSpace local developer assistant
+/Log/*_logNDevDll.txt
+/Assets/NSpacePlayMode.ini*
+
+# Device-specific project registration and locally supplied course SDK
+/Assets/info.json*
+/Packages/com.archifiction.nspace/
+/Docs/*答辩*
+/Docs/*逐段解析*
+/Docs/CSharp*
+/Docs/*.pptx
+/Docs/演示录屏/
+/Docs/Portfolio/*.mp4

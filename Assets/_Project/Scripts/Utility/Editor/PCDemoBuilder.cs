@@ -106,8 +106,6 @@ namespace MRLab.Editor
                 Primitive("Band",PrimitiveType.Cylinder,bottle,new Vector3(0,.07f,0),new Vector3(.112f,.023f,.112f),white);
                 var item = bottle.gameObject.AddComponent<LabItem>(); item.reagent = (Reagent)i;
                 var col = bottle.gameObject.AddComponent<CapsuleCollider>(); col.center = new Vector3(0,.11f,0); col.radius = .073f; col.height = .23f;
-                var ring = Primitive("SelectionRing",PrimitiveType.Cylinder,bottle,new Vector3(0,.005f,0),new Vector3(.17f,.004f,.17f),foamMat);
-                item.selectionRing = ring; ring.SetActive(false);
                 item.pourSpout = Group("PourSpout",bottle); item.pourSpout.localPosition = new Vector3(0,.218f,0);
                 Label(bottle, (i+1) + "  " + ExperimentSession.ReagentNames[i],new Vector3(0,.275f,0),.025f);
                 experiment.reagents[i] = item;
@@ -270,7 +268,10 @@ namespace MRLab.Editor
             try
             {
                 var foam=go.AddComponent<ViscousFoam>();
-                foam.SendMessage("Awake");
+                // 在编辑模式直接调用测试步骤，避免向未运行的组件发送消息。
+                var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var tick = (Action)Delegate.CreateDelegate(typeof(Action), foam, typeof(ViscousFoam).GetMethod("FixedUpdate", flags));
+                typeof(ViscousFoam).GetMethod("Awake", flags).Invoke(foam, null);
                 foam.ResetFoam();
                 var session=Mixture(Reagent.Soap,Reagent.Peroxide,Reagent.Catalyst);
                 float peak=0,earlyCentre=0,earlyHeight=0;
@@ -281,7 +282,7 @@ namespace MRLab.Editor
                 {
                     session.Tick(Time.fixedDeltaTime);
                     foam.SetProduction(session.FoamAmount,false,session.IsProducingGas);
-                    foam.SendMessage("FixedUpdate");
+                    tick();
                     peak=Mathf.Max(peak,foam.HighestPoint);
                     if(i>=59 && i<149 && i%10==9) Debug.Log("FOAM_CREST time="+(i+1)*Time.fixedDeltaTime+" height="+foam.HighestPoint+" depositedTop="+foam.PileHeight);
                     if(i==79 || i==99 || i==129 || i==199 || i==399)
@@ -311,11 +312,11 @@ namespace MRLab.Editor
                 Require(foam.OutsideTrayVolume/foam.EmittedVolume<.15f,"Most foam stays near flask");
                 Debug.Log("FOAM_RETURN burstDescent="+foam.LongestBurstDescent+" crestDropDuration="+foam.CrestDropDuration);
                 Require(foam.LongestBurstDescent<.3f && foam.CrestDropDuration>0 && foam.CrestDropDuration<.65f,"Whole crest falls promptly after the initial pulse");
-                for(int i=0;i<700;i++) foam.SendMessage("FixedUpdate");
+                for(int i=0;i<700;i++) tick();
                 var stopped=new Vector3[foam.PointCount];
                 for(int i=0;i<stopped.Length;i++) stopped[i]=foam.PointPosition(i);
                 float expanded=foam.ExpandedVolume;
-                for(int i=0;i<150;i++) foam.SendMessage("FixedUpdate");
+                for(int i=0;i<150;i++) tick();
                 float drift=0;
                 for(int i=0;i<stopped.Length;i++) drift=Mathf.Max(drift,Vector3.Distance(stopped[i],foam.PointPosition(i)));
                 Debug.Log("FOAM_SETTLED drift="+drift+" expansionRatio="+foam.ExpansionVolume/foam.EmittedVolume+" burstDescent="+foam.LongestBurstDescent+" crestDropDuration="+foam.CrestDropDuration);

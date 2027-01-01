@@ -29,18 +29,18 @@ namespace MRLab
             foreach(int index in new[]{3,1,0})
             {
                 experiment.CancelSelection(); experiment.Select(experiment.reagents[index]); experiment.AddSelected();
-                yield return new WaitForSeconds(1.8f);
+                yield return new WaitWhile(() => experiment.Session.IsAdding);
                 if(!experiment.Session.Has((Reagent)index)) { Fail("Any-order pour"); yield break; }
             }
             if(experiment.Session.Has(Reagent.Color) || experiment.FoamEffect.PointCount<2) { Fail("White foam without dye"); yield break; }
             Capture("01_WhiteBurst");
-            float peak=0,maxBreak=0;
+            float peak=experiment.FoamEffect.PeakHeight,maxBreak=0;
             Vector3[] earlyPositions=null;
             bool[] earlyDeposits=null;
             float earlyMotion=0;
             for(int frame=0;frame<40;frame++)
             {
-                peak=Mathf.Max(peak,experiment.FoamEffect.HighestPoint);
+                peak=experiment.FoamEffect.PeakHeight;
                 if(frame<12) maxBreak=Mathf.Max(maxBreak,experiment.FoamEffect.DisconnectedFraction);
                 if(frame==12)
                 {
@@ -109,15 +109,15 @@ namespace MRLab
 
             // No soap: gas, not a stable toothpaste column. Adding spent-batch soap must not restart it.
             experiment.ResetExperiment();
-            foreach(int index in new[]{0,3}) { experiment.CancelSelection(); experiment.Select(experiment.reagents[index]); experiment.AddSelected(); yield return new WaitForSeconds(1.8f); }
+            foreach(int index in new[]{0,3}) { experiment.CancelSelection(); experiment.Select(experiment.reagents[index]); experiment.AddSelected(); yield return new WaitWhile(() => experiment.Session.IsAdding); }
             if(!experiment.bubbles.isPlaying || experiment.FoamEffect.PointCount!=0) { Fail("Gas only"); yield break; }
             Capture("04_GasOnly");
             yield return new WaitForSeconds(12);
-            experiment.CancelSelection(); experiment.Select(experiment.reagents[1]); experiment.AddSelected(); yield return new WaitForSeconds(2);
+            experiment.CancelSelection(); experiment.Select(experiment.reagents[1]); experiment.AddSelected(); yield return new WaitWhile(() => experiment.Session.IsAdding);
             if(experiment.Session.FoamAmount!=0) { Fail("Spent batch soap"); yield break; }
 
             experiment.ResetExperiment();
-            foreach(int index in new[]{2,1,3,0}) { experiment.CancelSelection(); experiment.Select(experiment.reagents[index]); experiment.AddSelected(); yield return new WaitForSeconds(1.8f); }
+            foreach(int index in new[]{2,1,3,0}) { experiment.CancelSelection(); experiment.Select(experiment.reagents[index]); experiment.AddSelected(); yield return new WaitWhile(() => experiment.Session.IsAdding); }
             Capture("05_DyedBurst");
             yield return new WaitForSeconds(3);
             Capture("06_DyedFalling");

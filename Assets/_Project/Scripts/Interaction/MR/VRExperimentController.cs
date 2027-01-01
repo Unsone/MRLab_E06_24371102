@@ -18,7 +18,48 @@ namespace MRLab
         public float maximumPourHeight = .25f;
         public float requiredPourSeconds = 1.6f;
         public bool TableLocked { get; private set; }
+        public Oculus.Interaction.Grabbable tableGrip, panelGrip;
+        public GameObject confirmButton, repositionButton, resetButton;
         private VRLabItem pouring;
+        private float nextPress;
+        public bool AcceptPress()
+        {
+            if (Time.unscaledTime < nextPress || (panelGrip && panelGrip.SelectingPointsCount > 0)) return false;
+            nextPress = Time.unscaledTime + .4f;
+            return true;
+        }
+
+        public void ConfirmPosition()
+        {
+            if (TableLocked) return;
+            if (tableGrip && tableGrip.SelectingPointsCount > 0)
+            {
+                instructions.text = "请先松开桌边把手，再确认位置。";
+                return;
+            }
+            SetPhase(true);
+        }
+
+        private void SetPhase(bool locked)
+        {
+            TableLocked = locked;
+            if (tableGrip) tableGrip.gameObject.SetActive(!locked);
+            if (confirmButton) confirmButton.SetActive(!locked);
+            if (resetButton) resetButton.SetActive(locked);
+            if (repositionButton) repositionButton.SetActive(locked);
+            SetItemsEnabled(locked);
+            instructions.text = locked
+                ? "拿起试剂杯，对准瓶口倾斜。扶正停流，倒完回手。\n空杯放稳后自动脱手。\n重置保留台位，重新定位会清空实验。"
+                : "抓住右侧青色把手移动整张实验台。\n松手后触按「确认位置」开始实验。\n面板下方把手可单独移动面板。";
+        }
+
+        public void Reposition()
+        {
+            if (!TableLocked) return;
+            if (items.Any(i => i.Held)) { instructions.text = "请先放下器材，再重新定位。"; return; }
+            ResetLab();
+            SetPhase(false);
+        }
         private readonly System.Collections.Generic.Dictionary<VRLabItem, float> poured = new System.Collections.Generic.Dictionary<VRLabItem, float>();
         public BoxCollider Tabletop { get; private set; }
         private Vector3 foamOffset, bubblesOffset;
@@ -30,9 +71,7 @@ namespace MRLab
             foamOffset = vessel.InverseTransformPoint(experiment.foam.position);
             bubblesOffset = vessel.InverseTransformPoint(experiment.bubbles.transform.position);
             ConfigureTableSupport();
-            TableLocked = true;
-            SetItemsEnabled(true);
-            instructions.text = "拿起试剂杯，对准瓶口倾斜超过 55°，倾斜越大出流越快。\n开始后进入环形辅助倾倒，可手控倾角，扶正停流；倒完自动回手。\n放下器材后可重置；触按「退出程序」退出。\n下方把手仅移动此面板。";
+            SetPhase(!tableGrip);
         }
 
         public void ConfigureTableSupport()
@@ -60,6 +99,7 @@ namespace MRLab
 
         public void ResetLab()
         {
+            if (!TableLocked) return;
             if (items.Any(i => i.Held)) { instructions.text = "请先松开手中的器材，再重置实验。"; return; }
             CancelPour();
             poured.Clear();
@@ -72,10 +112,10 @@ namespace MRLab
         {
             foreach (var item in items)
             {
-                item.handGrab.enabled = value;
-                item.body.isKinematic = true;
+                item.SetTableLocked(value);
                 Debug.Log("VR_GRAB " + item.name + " enabled=" + value + " colliders=" + item.GetComponentsInChildren<Collider>().Length);
             }
+            Physics.SyncTransforms();
         }
 
         public static bool IsPourAligned(Vector3 spout, Vector3 target, Vector3 cupUp,
@@ -96,8 +136,8 @@ namespace MRLab
             if (Time.unscaledTime >= nextUiUpdate)
             {
                 nextUiUpdate = Time.unscaledTime + .15f;
-                status.text = "大象牙膏 · VR 实验\n" + "拿杯倾倒 · 触按操作" +
-                    "\n已加入：" + experiment.Session.Step + " / 4\n" + experiment.Session.Message;
+                status.text = "大象牙膏 · VR 实验\n" + (TableLocked ? "已锁定 · 拿杯倾倒" : "定位中 · 松手后确认位置") +
+                    "\n已加入：" + experiment.Session.Step + " / 4\n" + (TableLocked ? experiment.Session.Message : "整台移动中可调整高度与距离");
             }
         }
 
@@ -143,7 +183,7 @@ namespace MRLab
                 var receiver = experiment.liquid.GetComponent<MeshFilter>();
                 float top = receiver ? receiver.sharedMesh.bounds.max.y : 1;
                 Vector3 end = experiment.liquid.TransformPoint(new Vector3(0, top, 0)) - Vector3.up * .003f;
-                experiment.lightweightPour.SetLiquidEndpoints(surface.OutletPosition - Vector3.up * .001f, end, rate);
+                experiment.lightweightPour.SetLiquidEndpoints(surface.OutletPosition + Vector3.up * .001f, end, rate * Mathf.Clamp01((1 - fraction) * 12));
             }
             if (fraction >= 1)
             {
